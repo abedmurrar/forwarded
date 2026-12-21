@@ -8,6 +8,25 @@
 
 Parse HTTP X-Forwarded-For header
 
+## This fork
+
+This is [abedmurrar/forwarded](https://github.com/abedmurrar/forwarded), a
+fork of [jshttp/forwarded](https://github.com/jshttp/forwarded) used by
+[abedmurrar/express](https://github.com/abedmurrar/express) (through its
+`proxy-addr`). The `0.x` branch gives exactly the result forwarded 0.2.0
+gives, for every request, throws the same errors, and reads the request in
+the same order (a property test checks it against the npm package). It
+differs only in how it is built:
+
+  * strict TypeScript in `src/`, compiled to CommonJS, with types in the
+    shape of `@types/forwarded` 0.1.4
+  * Node.js 22 or newer, and no dependencies
+  * tests on `node:test`, with 100% coverage, and a benchmark against 0.2.0
+
+`master` mirrors upstream.
+
+It is not published to npm: abedmurrar/express vendors it.
+
 ## Installation
 
 This is a [Node.js](https://nodejs.org/en/) module available through the
@@ -17,6 +36,8 @@ This is a [Node.js](https://nodejs.org/en/) module available through the
 ```sh
 $ npm install forwarded
 ```
+
+(That installs upstream's package. This fork isn't on npm; see "This fork".)
 
 ## API
 
@@ -38,8 +59,12 @@ furthest address, typically the end-user).
 ## Testing
 
 ```sh
+$ npm install
 $ npm test
 ```
+
+`npm run lint` and `npm run typecheck` check the style and the types, and
+`npm run bench` compares the fork's speed with 0.2.0's.
 
 ## License
 
