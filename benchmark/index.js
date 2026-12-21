@@ -1,62 +1,57 @@
+'use strict'
 
-/**
- * Module dependencies.
- */
+// The fork against forwarded 0.2.0 on the same calls: operations per
+// second for each, and the ratio. Run with `npm run bench`. CI writes the
+// table to the job summary. The requests are upstream's benchmark inputs.
 
-var benchmark = require('benchmark')
-var benchmarks = require('beautify-benchmark')
+const fs = require('node:fs')
+const { Bench } = require('tinybench')
+const fork = require('..')
+const reference = require('forwarded-0.2.0')
 
-/**
- * Globals for benchmark.js
- */
+function fakerequest(headers) {
+  return { headers, socket: { remoteAddress: '10.0.0.1' } }
+}
 
-global.forwarded = require('..')
-global.req0 = fakerequest({})
-global.req1 = fakerequest({ 'x-forwarded-for': '192.168.0.10' })
-global.req2 = fakerequest({ 'x-forwarded-for': '192.168.0.10, 192.168.1.20' })
-global.req5 = fakerequest({ 'x-forwarded-for': '192.168.0.10, 192.168.1.20, 192.168.1.21, 192.168.1.22, 192.168.1.23' })
+const cases = {
+  'no header': fakerequest({}),
+  '1 address': fakerequest({ 'x-forwarded-for': '192.168.0.10' }),
+  '2 addresses': fakerequest({ 'x-forwarded-for': '192.168.0.10, 192.168.1.20' }),
+  '5 addresses': fakerequest({
+    'x-forwarded-for': '192.168.0.10, 192.168.1.20, 192.168.1.21, 192.168.1.22, 192.168.1.23'
+  })
+}
 
-var suite = new benchmark.Suite()
-
-suite.add({
-  name: 'no header',
-  minSamples: 100,
-  fn: 'var addrs = forwarded(req0)'
-})
-
-suite.add({
-  name: '1 address',
-  minSamples: 100,
-  fn: 'var addrs = forwarded(req1)'
-})
-
-suite.add({
-  name: '2 addresses',
-  minSamples: 100,
-  fn: 'var addrs = forwarded(req2)'
-})
-
-suite.add({
-  name: '5 addresses',
-  minSamples: 100,
-  fn: 'var addrs = forwarded(req5)'
-})
-
-suite.on('cycle', function onCycle (event) {
-  benchmarks.add(event.target)
-})
-
-suite.on('complete', function onComplete () {
-  benchmarks.log()
-})
-
-suite.run({ async: false })
-
-function fakerequest (headers) {
-  return {
-    headers: headers,
-    connection: {
-      remoteAddress: '10.0.0.1'
+async function main() {
+  for (const req of Object.values(cases)) {
+    if (JSON.stringify(fork(req)) !== JSON.stringify(reference(req))) {
+      throw new Error('different results')
     }
   }
+
+  const rows = []
+  for (const [name, req] of Object.entries(cases)) {
+    const bench = new Bench({ time: Number(process.env.BENCH_TIME_MS) || 500 })
+    bench.add('0.2.0', () => reference(req))
+    bench.add('fork', () => fork(req))
+    await bench.run()
+    const [ref, fk] = bench.tasks.map((t) => t.result.throughput.mean)
+    rows.push('| ' + name + ' | ' + fmt(ref) + ' | ' + fmt(fk) + ' | ' + (fk / ref).toFixed(2) + 'x |')
+  }
+  const table = ['| call | 0.2.0 (ops/s) | fork (ops/s) | fork / 0.2.0 |', '|---|---:|---:|---:|']
+    .concat(rows)
+    .join('\n')
+  console.log('Node.js ' + process.version + '\n\n' + table)
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    fs.appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      '### Benchmark, Node.js ' + process.version + '\n\n' + table + '\n'
+    )
+  }
 }
+
+function fmt(n) {
+  return Math.round(n).toLocaleString('en-US')
+}
+
+main()
