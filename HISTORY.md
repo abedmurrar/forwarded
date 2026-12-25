@@ -18,6 +18,10 @@
     types, and a tinybench benchmark against 0.2.0 (on upstream's inputs)
   * Tooling: Biome, TypeScript 7; mocha, nyc, eslint, `benchmark` and the
     version script are gone
+  * fix: a tab around an address is trimmed, as a space is (HTTP's optional
+    whitespace is a space or a tab), where 0.2.0 kept it in the address
+    (upstream's unreleased commit c46311fa, by Spoko Dev, upstream PR 49,
+    with its test)
 
 0.2.0 / 2021-05-31
 ==================
